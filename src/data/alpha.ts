@@ -140,29 +140,32 @@ export interface AlphaState {
 /* Display helpers                                                     */
 /* ------------------------------------------------------------------ */
 
-export const ruleInfo: Record<RuleId, { name: string; short: string; side: "network" | "audit" }> = {
-  "IDS-001": { name: "Suricata signature match", short: "Signature", side: "network" },
-  "REL-001": { name: "Undeclared connection", short: "Undeclared link", side: "network" },
-  "ID-001": { name: "Repeated sign-in failures", short: "Sign-in failures", side: "audit" },
-  "APP-001": { name: "Cross-boundary authorization", short: "Cross-boundary auth", side: "audit" },
-  "DB-001": { name: "Large read of restricted data", short: "Restricted read", side: "audit" },
-  "AGT-001": { name: "AI agent tool-policy mismatch", short: "Agent tool policy", side: "audit" },
-  "HOST-001": { name: "Undeclared listening service", short: "Unknown listener", side: "audit" },
-  "HOST-002": { name: "Unreviewed configuration change", short: "Config change", side: "audit" },
+export type Surface = "Network" | "Identity" | "Applications" | "Data" | "AI agents" | "Hosts";
+export const surfaces: Surface[] = ["Network", "Identity", "Applications", "Data", "AI agents", "Hosts"];
+
+export const ruleInfo: Record<RuleId, { name: string; short: string; side: "network" | "audit"; surface: Surface }> = {
+  "IDS-001": { name: "Suricata signature match", short: "Signature", side: "network", surface: "Network" },
+  "REL-001": { name: "Undeclared connection", short: "Undeclared link", side: "network", surface: "Network" },
+  "ID-001": { name: "Repeated sign-in failures", short: "Sign-in failures", side: "audit", surface: "Identity" },
+  "APP-001": { name: "Cross-boundary authorization", short: "Cross-boundary auth", side: "audit", surface: "Applications" },
+  "DB-001": { name: "Large read of restricted data", short: "Restricted read", side: "audit", surface: "Data" },
+  "AGT-001": { name: "AI agent tool-policy mismatch", short: "Agent tool policy", side: "audit", surface: "AI agents" },
+  "HOST-001": { name: "Undeclared listening service", short: "Unknown listener", side: "audit", surface: "Hosts" },
+  "HOST-002": { name: "Unreviewed configuration change", short: "Config change", side: "audit", surface: "Hosts" },
 };
 
 export const assessmentInfo: Record<Assessment, { label: string; color: string }> = {
-  suspicious: { label: "Suspicious", color: "#5b7cfa" },
-  needs_review: { label: "Needs review", color: "#b4c3fb" },
-  likely_benign: { label: "Likely benign", color: "#4ba57e" },
-  insufficient_evidence: { label: "Insufficient evidence", color: "#6b7079" },
+  suspicious: { label: "Suspicious", color: "#ededea" },
+  needs_review: { label: "Needs review", color: "#e2a336" },
+  likely_benign: { label: "Likely benign", color: "#46a758" },
+  insufficient_evidence: { label: "Insufficient evidence", color: "#5a5a58" },
 };
 
-/** Side A severity: warm scale. Side B assessment: cool scale (above). */
+/** Side A severity. Side B (the AI) speaks in bone, amber when it wants a human, green when benign. */
 export const severityInfo: Record<Severity, { label: string; color: string }> = {
-  high: { label: "High", color: "#e05252" },
-  medium: { label: "Medium", color: "#df8740" },
-  low: { label: "Low", color: "#cfa83f" },
+  high: { label: "High", color: "#e5484d" },
+  medium: { label: "Medium", color: "#e2a336" },
+  low: { label: "Low", color: "#8b8b88" },
 };
 
 export const modeInfo: Record<Mode, { label: string; blurb: string }> = {
@@ -669,10 +672,10 @@ export const sensor = {
   mayBlock: 25_797,
   recordOnly: 27_418,
   etSeverity: [
-    { label: "Critical", value: 5_434, color: "#e05252" },
-    { label: "Major", value: 30_064, color: "#df8740" },
-    { label: "Minor", value: 3_825, color: "#cfa83f" },
-    { label: "Informational", value: 13_716, color: "#6b7079" },
+    { label: "Critical", value: 5_434, color: "#e5484d" },
+    { label: "Major", value: 30_064, color: "#e2a336" },
+    { label: "Minor", value: 3_825, color: "#a3a3a0" },
+    { label: "Informational", value: 13_716, color: "#3a3a3c" },
   ],
   topClasstypes: [
     { label: "trojan-activity", value: 17_420 },
@@ -735,9 +738,9 @@ export const undeclaredLinks: Link[] = [
 
 export type Outcome = "stopped" | "detected" | "missed";
 export const outcomeInfo: Record<Outcome, { label: string; color: string }> = {
-  stopped: { label: "Detected and stopped", color: "#4ba57e" },
-  detected: { label: "Detected only", color: "#cfa83f" },
-  missed: { label: "Missed", color: "#e05252" },
+  stopped: { label: "Detected and stopped", color: "#46a758" },
+  detected: { label: "Detected only", color: "#e2a336" },
+  missed: { label: "Missed", color: "#e5484d" },
 };
 
 export interface Scenario {

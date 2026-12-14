@@ -24,23 +24,18 @@ export function AgentStatus({ className }: { className?: string }) {
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       <Link
         href="/dashboard/response"
-        className="inline-flex h-9 items-center gap-2 rounded-full border border-brand/40 bg-brand/10 px-3.5 text-xs font-medium text-brand-light hover:bg-brand/15"
+        className="inline-flex h-9 items-center gap-2 rounded-full border border-line-strong px-3.5 text-[12.5px] text-fg transition-colors hover:border-faint"
         title={modeInfo[s.mode].blurb}
       >
-        <span className="text-brand-light/70">Mode</span> {modeInfo[s.mode].label}
+        <span className="text-subtle">Mode</span>
+        <span className="font-semibold">{modeInfo[s.mode].label}</span>
       </Link>
       <span
-        className={cn(
-          "inline-flex h-9 items-center gap-2 rounded-full border px-3.5 text-xs",
-          hb.stalled ? "border-critical/50 bg-critical/10 text-critical" : "border-white/[0.12] bg-black/25 text-muted",
-        )}
+        className={cn("inline-flex h-9 items-center gap-2 rounded-full border px-3.5 font-mono text-[12px]", hb.stalled ? "border-threat/50 text-threat" : "border-line-strong text-muted")}
         aria-live="polite"
       >
-        <span className="relative flex size-2">
-          {!hb.stalled && hb.live && <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60" />}
-          <span className={cn("relative size-2 rounded-full", hb.stalled ? "bg-critical" : "bg-ok")} />
-        </span>
-        {hb.stalled ? `Agent stalled · no cycle for ${Math.round(hb.age)}s` : hb.live ? `Watching · cycle ${ago(hb.last, hb.now)}` : "Watching"}
+        <span className={cn("size-1.5 rounded-full", hb.stalled ? "bg-threat" : "beat bg-ok")} />
+        {hb.stalled ? `stalled · no cycle for ${Math.round(hb.age)}s` : hb.live ? `watching · cycle ${ago(hb.last, hb.now)}` : "watching"}
       </span>
     </div>
   );
@@ -60,13 +55,10 @@ export function IdChip({ id, className }: { id: string; className?: string }) {
           setTimeout(() => setCopied(false), 1200);
         });
       }}
-      className={cn(
-        "inline-flex max-w-full items-center gap-1.5 rounded-md border border-white/[0.1] bg-black/25 px-2 py-0.5 font-mono text-[11px] text-muted hover:border-white/20 hover:text-fg",
-        className,
-      )}
+      className={cn("inline-flex max-w-full items-center gap-1.5 rounded-[5px] border border-line-strong px-1.5 py-0.5 font-mono text-[11.5px] text-subtle transition-colors hover:border-faint hover:text-fg", className)}
     >
       <span className="truncate">{shortId(id)}</span>
-      {copied ? <Check className="size-3 shrink-0 text-ok" /> : <Copy className="size-3 shrink-0 opacity-60" />}
+      {copied ? <Check className="size-3 shrink-0 text-ok" /> : <Copy className="size-3 shrink-0 opacity-50" />}
     </button>
   );
 }

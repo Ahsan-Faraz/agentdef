@@ -2,28 +2,28 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { siteConfig } from "@/lib/site-config";
 
-const columns = [
-  { title: "Product", links: ["Network sensor", "Agent investigation", "Router response", "Lab campaigns", "Console"] },
-  { title: "Docs", links: ["Deployment guide", "aegis.yaml reference", "Detection rules", "Changelog"] },
-  { title: "Company", links: ["About", "Security", "Careers", "Contact"] },
-];
+const cols = [
+  { title: "Product", links: [["Surfaces", "#surfaces"], ["Method", "#method"], ["Red team", "#redteam"], ["Guardrails", "#guardrails"]] },
+  { title: "Console", links: [["Overview", "/dashboard"], ["Detections", "/dashboard/detections"], ["Response", "/dashboard/response"], ["Coverage", "/dashboard/coverage"]] },
+  { title: "Company", links: [["Book a demo", "#demo"], ["Security", "#guardrails"], ["Contact", "#demo"]] },
+] as const;
 
 export function Footer() {
   return (
-    <footer className="border-t border-border">
-      <div className="mx-auto grid grid-cols-[minmax(0,1fr)] max-w-[1320px] gap-12 px-6 py-16 lg:grid-cols-12 lg:gap-8">
-        <div className="lg:col-span-5">
+    <footer className="border-t border-line">
+      <div className="mx-auto grid max-w-[1360px] grid-cols-[minmax(0,1fr)] gap-12 px-5 py-16 sm:px-8 md:grid-cols-12">
+        <div className="md:col-span-5">
           <Logo />
-          <p className="mt-5 max-w-sm text-sm leading-relaxed text-muted">{siteConfig.description}</p>
+          <p className="mt-4 max-w-xs text-[15px] leading-relaxed text-muted">{siteConfig.tagline}. It investigates before it acts, and it shows its work.</p>
         </div>
-        {columns.map((col) => (
-          <div key={col.title} className="lg:col-span-2">
-            <p className="font-mono text-[11px] tracking-wide text-subtle uppercase">{col.title}</p>
+        {cols.map((c) => (
+          <div key={c.title} className="md:col-span-2">
+            <p className="eyebrow">{c.title}</p>
             <ul className="mt-4 space-y-2.5">
-              {col.links.map((l) => (
-                <li key={l}>
-                  <Link href="#" className="text-sm text-muted transition-colors hover:text-fg">
-                    {l}
+              {c.links.map(([label, href]) => (
+                <li key={label}>
+                  <Link href={href} className="uline text-[14.5px] text-muted transition-colors hover:text-fg">
+                    {label}
                   </Link>
                 </li>
               ))}
@@ -31,18 +31,12 @@ export function Footer() {
           </div>
         ))}
       </div>
-      <div className="border-t border-border">
-        <div className="mx-auto flex max-w-[1320px] flex-col gap-3 px-6 py-5 font-mono text-[11px] text-subtle sm:flex-row sm:items-center sm:justify-between">
-          <p>© 2026 {siteConfig.name}</p>
-          <p className="flex items-center gap-2">
-            <span className="size-1.5 rounded-full bg-ok" /> sensor fleet healthy · last campaign 10 Dec
-          </p>
-          <div className="flex gap-5">
-            <Link href="#" className="hover:text-fg">Privacy</Link>
-            <Link href="#" className="hover:text-fg">Terms</Link>
-            <Link href="#" className="hover:text-fg">DPA</Link>
-          </div>
-        </div>
+      <div className="mx-auto flex max-w-[1360px] flex-wrap items-center justify-between gap-3 border-t border-line px-5 py-6 font-mono text-[11px] text-subtle sm:px-8">
+        <span>© 2026 {siteConfig.name}. Demo data from lab runs.</span>
+        <span className="flex items-center gap-2">
+          <span className="beat size-1.5 rounded-full bg-ok" />
+          All systems watching
+        </span>
       </div>
     </footer>
   );

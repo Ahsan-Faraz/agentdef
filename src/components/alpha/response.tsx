@@ -2,21 +2,17 @@
 
 import { useEffect, useState } from "react";
 import { AgentStatus } from "@/components/alpha/live";
-import { PageTitle, Widget } from "@/components/alpha/ui";
-import { eventInfo, modeInfo, ruleInfo, type Mode } from "@/data/alpha";
+import { Empty, Kpi, KpiStrip, PageTitle, Widget } from "@/components/alpha/ui";
+import { Dots, Ring, SplitBar } from "@/components/alpha/viz";
+import { eventInfo, modeInfo, ruleInfo, type ActionEvent, type Mode } from "@/data/alpha";
 import { ago, clock, commands, countdown, restore, snapshot, useAlpha } from "@/hooks/use-alpha";
 import { toast } from "@/hooks/use-ui";
+import { palette } from "@/lib/palette";
 import { cn } from "@/lib/utils";
 
-/* One calm palette: cobalt = the agent acting, amber = waiting on a human,
-   green = confirmed, red only for failures. */
-const toneDot = {
-  brand: "bg-brand",
-  ok: "bg-ok",
-  warn: "bg-high",
-  bad: "bg-critical",
-  muted: "bg-graphite",
-} as const;
+/* bone = the agent acting, amber = waiting on a person, green = confirmed, red only for failures. */
+const toneColor = { brand: palette.fg, ok: palette.ok, warn: palette.wait, bad: palette.threat, muted: palette.faint } as const;
+const toneLabel = { brand: "Agent acted", ok: "Confirmed", warn: "Waited for you", bad: "Failed", muted: "Recorded" } as const;
 
 const modes = Object.keys(modeInfo) as Mode[];
 
@@ -41,18 +37,45 @@ export function ResponseView() {
     run(`Switched to ${modeInfo[m].label} mode`, () => commands.setMode(m));
   };
 
+  // decisions by kind, for the strip above the timeline
+  const byTone = (Object.keys(toneColor) as (keyof typeof toneColor)[]).map((t) => ({
+    label: toneLabel[t],
+    value: s.actions.filter((a) => eventInfo[a.event as ActionEvent].tone === t).length,
+    color: toneColor[t],
+  }));
+
   return (
     <div className="mx-auto max-w-[1600px] space-y-5">
       <PageTitle title="Response" description="How the agent acts on detections, and where a human decides.">
         <AgentStatus />
       </PageTitle>
 
-      {/* mode + summary */}
-      <section className="clay grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
-        <div>
-          <p className="text-sm font-medium text-fg">Response mode</p>
-          <div role="radiogroup" aria-label="Response mode" className="clay-well mt-3 grid grid-cols-3 gap-1 rounded-full p-1.5 sm:max-w-md">
-            {modes.map((m) => {
+      <KpiStrip>
+        <Kpi label="Awaiting you" value={s.pending.length} tone={s.pending.length ? "warn" : undefined} hint="held by the safety rules" figure={<Dots items={s.pending.map(() => palette.wait)} size={12} />} />
+        <Kpi
+          label="Blocked now"
+          value={s.blocks.length}
+          tone="ok"
+          hint="each one expires on its own"
+          figure={
+            <div className="flex gap-2">
+              {s.blocks.slice(0, 6).map((b) => {
+                const left = s.now !== null && b.expires_ms ? (b.expires_ms - s.now) / 1000 : b.enforcer_expires_in;
+                return <Ring key={b.ip} pct={left / b.ttl_seconds} size={26} stroke={2.5} color={palette.ok} />;
+              })}
+            </div>
+          }
+        />
+        <Kpi label="AI suggests review" value={flagged} hint="blocks the AI would look at again" figure={<Dots items={s.blocks.map((b) => (b.review_flagged ? palette.fg : palette.raise))} size={12} />} />
+        <Kpi label="Blacklisted" value={s.blacklist.length} hint="permanent, never expire" figure={<Dots items={s.blacklist.map(() => palette.threat)} size={12} />} />
+      </KpiStrip>
+
+      {/* mode */}
+      <section className="panel overflow-hidden">
+        <div className="p-5 sm:p-6">
+          <p className="eyebrow">Response mode</p>
+          <div role="radiogroup" aria-label="Response mode" className="mt-4 grid grid-cols-3 border-y border-line sm:max-w-xl">
+            {modes.map((m, i) => {
               const on = s.mode === m;
               return (
                 <button
@@ -60,23 +83,22 @@ export function ResponseView() {
                   role="radio"
                   aria-checked={on}
                   onClick={() => chooseMode(m)}
-                  className={cn("h-10 rounded-full text-sm transition-colors", on ? "clay-accent font-medium" : "text-muted hover:text-fg")}
+                  className={cn("relative py-3.5 text-left transition-colors", i > 0 && "border-l border-line pl-4", on ? "text-fg" : "text-faint hover:text-muted")}
                 >
-                  {modeInfo[m].label}
+                  <span className="font-mono text-[11.5px]">0{i + 1}</span>
+                  <span className="mt-0.5 block text-[18px] font-bold tracking-[-0.025em]">{modeInfo[m].label}</span>
+                  <span className={cn("absolute inset-x-0 -bottom-px h-[2px] origin-left bg-fg transition-transform duration-500", on ? "scale-x-100" : "scale-x-0")} />
                 </button>
               );
             })}
           </div>
-          <p className="mt-3 text-sm text-muted">{modeInfo[s.mode].blurb}</p>
+          <p key={s.mode} className="swap mt-4 text-[14px] text-muted">
+            {modeInfo[s.mode].blurb}
+          </p>
         </div>
-        <dl className="grid grid-cols-3 gap-2 lg:w-[420px]">
-          <Summary label="Awaiting you" value={s.pending.length} tone={s.pending.length ? "text-high" : "text-fg"} />
-          <Summary label="Blocked now" value={s.blocks.length} tone="text-brand-light" />
-          <Summary label="AI review" value={flagged} tone="text-fg" />
-        </dl>
       </section>
 
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-2">
         {/* pending */}
         <Widget title="Awaiting your approval" hint="Blocks the safety rules held back for a human">
           {s.pending.length === 0 ? (
@@ -84,28 +106,29 @@ export function ResponseView() {
           ) : (
             <ul className="space-y-3">
               {s.pending.map((p) => (
-                <li key={p.id} className="clay-raised rounded-[20px] p-4 sm:p-5">
+                <li key={p.id} className="swap relative overflow-hidden rounded-[10px] border border-line bg-bg p-4 sm:p-5">
+                  <span className="absolute inset-y-0 left-0 w-[3px] bg-wait" />
                   <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
                     <div className="min-w-0">
-                      <p className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-high uppercase">
-                        <span className="size-1.5 rounded-full bg-high" />
-                        Held · {ago(p.created_at, s.now) || clock(p.created_at, live, false)}
-                      </p>
-                      <p className="mt-1.5 font-mono text-lg text-fg">{p.ip}</p>
-                      <p className="mt-0.5 text-xs text-subtle">
+                      <p className="font-mono text-[11.5px] text-wait">held · {ago(p.created_at, s.now) || clock(p.created_at, live, false)}</p>
+                      <p className="mt-1.5 font-mono text-[19px] text-fg">{p.ip}</p>
+                      <p className="mt-0.5 text-[12.5px] text-subtle">
                         {ruleInfo[p.trigger].name} · block for {Math.round(p.ttl_seconds / 60)} min
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <button onClick={() => run(`Rejected block for ${p.ip}`, () => commands.reject(p.id))} className="clay-raised h-10 rounded-full px-4 text-sm text-muted hover:text-fg">
+                      <button onClick={() => run(`Rejected block for ${p.ip}`, () => commands.reject(p.id))} className="h-9 rounded-full border border-line-strong px-4 text-[13px] text-muted hover:border-faint hover:text-fg">
                         Reject
                       </button>
-                      <button onClick={() => run(`Blocked ${p.ip} for ${Math.round(p.ttl_seconds / 60)} min`, () => commands.approve(p.id))} className="clay-accent h-10 rounded-full px-5 text-sm font-medium">
+                      <button onClick={() => run(`Blocked ${p.ip} for ${Math.round(p.ttl_seconds / 60)} min`, () => commands.approve(p.id))} className="h-9 rounded-full bg-fg px-4 text-[13px] font-semibold text-bg hover:bg-white">
                         Approve block
                       </button>
                     </div>
                   </div>
-                  <p className="clay-well mt-4 rounded-2xl px-4 py-3 text-sm leading-relaxed text-muted">{p.held_because}.</p>
+                  <p className="mt-4 border-t border-line pt-3 text-[13.5px] leading-relaxed text-muted">
+                    <span className="text-subtle">Why it waited: </span>
+                    {p.held_because}.
+                  </p>
                 </li>
               ))}
             </ul>
@@ -117,35 +140,30 @@ export function ResponseView() {
           {s.blocks.length === 0 ? (
             <Empty>No IPs are blocked right now.</Empty>
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="divide-y divide-line">
               {s.blocks.map((b) => {
                 const left = s.now !== null && b.expires_ms ? (b.expires_ms - s.now) / 1000 : b.enforcer_expires_in;
                 const pct = Math.max(0, Math.min(1, left / b.ttl_seconds));
                 const ending = pct < 0.25;
                 return (
-                  <li key={b.ip} className="clay-raised rounded-[20px] px-4 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                          <span className="font-mono text-sm text-fg">{b.ip}</span>
-                          <Status tone={b.enforced ? "ok" : "warn"}>{b.enforced ? "Enforced" : "Waiting for router"}</Status>
-                          {b.review_flagged && <Status tone="brand">AI suggests review</Status>}
-                        </p>
-                        <p className="mt-1 text-xs text-subtle">
-                          {b.source === "auto" ? "Blocked by the agent" : "Approved by an operator"} · {Math.round(b.ttl_seconds / 60)} min block
-                        </p>
-                      </div>
-                      <span className={cn("shrink-0 font-mono text-sm tabular-nums", ending ? "text-high" : "text-muted")}>{countdown(left)}</span>
-                      <button onClick={() => run(`Unblocked ${b.ip}`, () => commands.unblock(b.ip))} className="clay-raised h-9 shrink-0 rounded-full px-3.5 text-xs text-muted hover:text-fg">
-                        Unblock
-                      </button>
+                  <li key={b.ip} className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
+                    <Ring pct={pct} size={46} stroke={3} color={ending ? palette.wait : palette.ok}>
+                      <span className="font-mono text-[11px] text-muted num">{Math.round(pct * 100)}%</span>
+                    </Ring>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span className="font-mono text-[13.5px] text-fg">{b.ip}</span>
+                        <Status tone={b.enforced ? "ok" : "warn"}>{b.enforced ? "Enforced" : "Waiting for router"}</Status>
+                        {b.review_flagged && <Status tone="brand">AI suggests review</Status>}
+                      </p>
+                      <p className="mt-1 text-[12px] text-subtle">
+                        {b.source === "auto" ? "Blocked by the agent" : "Approved by an operator"} · {Math.round(b.ttl_seconds / 60)} min block
+                      </p>
                     </div>
-                    <div className="clay-well mt-3 h-1.5 overflow-hidden rounded-full">
-                      <div
-                        className={cn("h-full rounded-full transition-[width] duration-1000 ease-linear", ending ? "bg-high" : "bg-brand")}
-                        style={{ width: `${pct * 100}%` }}
-                      />
-                    </div>
+                    <span className={cn("shrink-0 font-mono text-[14px] num", ending ? "text-wait" : "text-muted")}>{countdown(left)}</span>
+                    <button onClick={() => run(`Unblocked ${b.ip}`, () => commands.unblock(b.ip))} className="h-8 shrink-0 rounded-full border border-line-strong px-3 text-[12px] text-muted hover:border-faint hover:text-fg">
+                      Unblock
+                    </button>
                   </li>
                 );
               })}
@@ -154,22 +172,32 @@ export function ResponseView() {
         </Widget>
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[2fr_3fr]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[2fr_3fr]">
         <Blacklist list={s.blacklist} />
 
         <Widget title="Action timeline" hint="Every decision the response engine made, newest first">
+          <SplitBar parts={byTone} height={8} />
+          <ul className="mt-3 mb-5 flex flex-wrap gap-x-5 gap-y-1.5 text-[11.5px]">
+            {byTone.map((t) => (
+              <li key={t.label} className="flex items-center gap-1.5 text-muted">
+                <span className="size-2 rounded-[2px]" style={{ background: t.color }} />
+                {t.label}
+                <span className="text-fg num">{t.value}</span>
+              </li>
+            ))}
+          </ul>
           <ol className="relative">
-            <span aria-hidden className="absolute top-2 bottom-2 left-[83px] w-px bg-white/[0.07] sm:left-[95px]" />
+            <span aria-hidden className="absolute top-2 bottom-2 left-[83px] w-px bg-line sm:left-[95px]" />
             {s.actions.slice(0, 10).map((a) => (
               <li key={a.id} className="relative grid grid-cols-[64px_24px_1fr] items-start gap-2 py-2 sm:grid-cols-[76px_24px_1fr]">
-                <span className="pt-0.5 font-mono text-xs text-subtle tabular-nums">{clock(a.at, live)}</span>
+                <span className="pt-0.5 font-mono text-[12px] text-subtle num">{clock(a.at, live)}</span>
                 <span className="flex justify-center pt-1.5">
-                  <span className={cn("size-2.5 rounded-full ring-4 ring-[#18191d]", toneDot[eventInfo[a.event].tone])} />
+                  <span className="size-2.5 rounded-full ring-4 ring-surface" style={{ background: toneColor[eventInfo[a.event].tone] }} />
                 </span>
-                <p className="min-w-0 text-sm text-fg">
+                <p className="min-w-0 text-[13.5px] text-fg">
                   {eventInfo[a.event].label}
-                  {a.ip && <span className="ml-2 font-mono text-xs text-muted">{a.ip}</span>}
-                  {a.why && <span className="block truncate text-xs text-subtle">{a.why}</span>}
+                  {a.ip && <span className="ml-2 font-mono text-[12px] text-muted">{a.ip}</span>}
+                  {a.why && <span className="block truncate text-[12px] text-subtle">{a.why}</span>}
                 </p>
               </li>
             ))}
@@ -200,17 +228,17 @@ function ConfirmDialog({ title, body, confirm, onCancel, onConfirm }: { title: s
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/60 p-4" onClick={onCancel}>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="clay w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
-        <h2 id="confirm-title" className="text-lg font-medium text-fg">
+    <div className="fixed inset-0 z-[70] grid place-items-center bg-black/70 p-4" onClick={onCancel}>
+      <div role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" className="panel swap w-full max-w-md p-6" onClick={(e) => e.stopPropagation()}>
+        <h2 id="confirm-title" className="text-[19px] font-bold tracking-[-0.02em] text-fg">
           {title}
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">{body}</p>
+        <p className="mt-2 text-[14px] leading-relaxed text-muted">{body}</p>
         <div className="mt-6 flex justify-end gap-2">
-          <button autoFocus onClick={onCancel} className="clay-raised h-10 rounded-full px-4 text-sm text-muted hover:text-fg">
+          <button autoFocus onClick={onCancel} className="h-10 rounded-full border border-line-strong px-4 text-[13.5px] text-muted hover:text-fg">
             Cancel
           </button>
-          <button onClick={onConfirm} className="clay-accent h-10 rounded-full px-5 text-sm font-medium">
+          <button onClick={onConfirm} className="h-10 rounded-full bg-fg px-5 text-[13.5px] font-semibold text-bg hover:bg-white">
             {confirm}
           </button>
         </div>
@@ -236,35 +264,33 @@ function Blacklist({ list }: { list: string[] }) {
             toast(`Added ${entry} to the blacklist`, () => restore(snap, `blacklist ${entry}`));
           }
         }}
-        className="clay-well flex gap-1.5 rounded-full p-1.5 focus-within:shadow-[inset_0_0_0_1.5px_rgb(91_124_250/0.6)]"
+        className="flex gap-1.5 rounded-full border border-line bg-bg p-1 focus-within:border-faint"
       >
         <input
           value={value}
           onChange={(e) => setValue(e.target.value)}
           placeholder="IP or CIDR, e.g. 203.0.113.7"
           aria-label="IP or CIDR to blacklist"
-          className="h-10 min-w-0 flex-1 bg-transparent px-4 font-mono text-sm text-fg outline-none placeholder:font-sans placeholder:text-subtle"
+          className="h-9 min-w-0 flex-1 bg-transparent px-4 font-mono text-[13px] text-fg outline-none placeholder:font-sans placeholder:text-subtle"
         />
-        <button type="submit" className="clay-accent h-10 shrink-0 rounded-full px-5 text-sm font-medium">
+        <button type="submit" className="h-9 shrink-0 rounded-full bg-fg px-5 text-[13px] font-semibold text-bg hover:bg-white">
           Add
         </button>
       </form>
-      {error && <p className="mt-2 px-2 text-xs text-critical">{error}</p>}
-      <ul className="mt-4 flex flex-wrap gap-2">
+      {error && <p className="mt-2 px-2 text-[12px] text-threat">{error}</p>}
+      <ul className="mt-4 divide-y divide-line border-y border-line">
         {list.map((ip) => (
-          <li key={ip} className="clay-raised flex items-center gap-1 rounded-full py-1 pr-1 pl-4">
-            <span className="font-mono text-sm text-fg">{ip}</span>
-            <button
-              onClick={() => run(`Removed ${ip} from the blacklist`, () => commands.removeBlacklist(ip))}
-              className="rounded-full px-2.5 py-1 text-xs text-subtle hover:bg-white/[0.06] hover:text-fg"
-              aria-label={`Remove ${ip} from the blacklist`}
-            >
+          <li key={ip} className="flex items-center gap-3 py-2.5">
+            <span className="size-1.5 rounded-full bg-threat" />
+            <span className="flex-1 font-mono text-[13px] text-fg">{ip}</span>
+            <span className="font-mono text-[11.5px] text-faint">never expires</span>
+            <button onClick={() => run(`Removed ${ip} from the blacklist`, () => commands.removeBlacklist(ip))} className="rounded-full px-2.5 py-1 text-[12px] text-subtle hover:bg-surface-2 hover:text-fg" aria-label={`Remove ${ip} from the blacklist`}>
               Remove
             </button>
           </li>
         ))}
         {list.length === 0 && (
-          <li className="w-full">
+          <li>
             <Empty>The blacklist is empty.</Empty>
           </li>
         )}
@@ -273,31 +299,11 @@ function Blacklist({ list }: { list: string[] }) {
   );
 }
 
-function Summary({ label, value, tone }: { label: string; value: number; tone: string }) {
-  return (
-    <div className="clay-raised rounded-2xl px-4 py-3.5">
-      <dt className="text-xs text-subtle">{label}</dt>
-      <dd className={cn("mt-1 text-3xl font-extralight tabular-nums", tone)}>{value}</dd>
-    </div>
-  );
-}
-
 function Status({ tone, children }: { tone: "ok" | "warn" | "brand"; children: React.ReactNode }) {
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 text-xs",
-        tone === "ok" && "text-ok",
-        tone === "warn" && "text-high",
-        tone === "brand" && "text-brand-light",
-      )}
-    >
+    <span className={cn("inline-flex items-center gap-1.5 text-[11.5px]", tone === "ok" && "text-ok", tone === "warn" && "text-wait", tone === "brand" && "text-fg")}>
       <span className="size-1.5 rounded-full bg-current" />
       {children}
     </span>
   );
-}
-
-function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="py-8 text-center text-sm text-subtle">{children}</p>;
 }
