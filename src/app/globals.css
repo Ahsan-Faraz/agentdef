@@ -1,0 +1,429 @@
+@import "tailwindcss";
+
+/* ---------------------------------------------------------------
+   Design tokens — flat, neutral "graphite" theme with one accent.
+   No gradients: surfaces are solid, the accent is used sparingly.
+   Keep in sync with src/lib/palette.ts (charts / canvas / SVG).
+---------------------------------------------------------------- */
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-serif: var(--font-instrument), ui-serif, Georgia, serif;
+
+  /* neutrals */
+  --color-bg: #0c0d0f;
+  --color-surface: #131417;
+  --color-surface-2: #1a1c20;
+  --color-border: #2c2f35;
+  --color-border-strong: #3c4047;
+  --color-fg: #ededee;
+  --color-muted: #a6a9af;
+  --color-subtle: #94989f;
+
+  /* single accent (cobalt) + supporting neutrals for data */
+  --color-brand: #5b7cfa;
+  --color-brand-strong: #4a69e0;
+  --color-brand-deep: #2f437f;
+  --color-brand-light: #b4c3fb;
+  --color-silver: #c5c8cd;
+  --color-slate: #7d828a;
+  --color-graphite: #4a4e55;
+
+  /* status — muted, not neon */
+  --color-ok: #4ba57e;
+  --color-critical: #e05252;
+  --color-high: #df8740;
+  --color-medium: #cfa83f;
+  --color-low: #7d828a;
+
+  --animate-dash: dash 1.6s linear infinite;
+  --animate-fade-up: fade-up 0.5s ease-out both;
+
+  @keyframes dash {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+/* Pause CSS animations inside off-screen animated SVGs (see PausableSvg) */
+[data-paused="true"] * {
+  animation-play-state: paused !important;
+}
+
+/* ---------------- Motion ---------------- */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px; /* fixed navbar */
+}
+
+:root {
+  --ease-out-soft: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+/* Scroll reveal (see components/shared/reveal.tsx) */
+[data-reveal] {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity 0.8s var(--ease-out-soft),
+    transform 0.8s var(--ease-out-soft);
+}
+[data-reveal][data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  [data-reveal] {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ---------------- Dashboard viz entrances ---------------- */
+.gauge-in {
+  animation: gauge-in 1.4s var(--ease-out-soft) both;
+}
+@keyframes gauge-in {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+}
+.gauge-dot {
+  animation: fade-in 0.4s ease-out 1.2s both;
+}
+.bar-in {
+  transform-origin: bottom;
+  animation: bar-in 0.7s var(--ease-out-soft) both;
+}
+@keyframes bar-in {
+  from {
+    transform: scaleY(0);
+  }
+}
+.dot-in {
+  animation: fade-in 0.5s ease-out both;
+}
+.meter-in {
+  transform-origin: left;
+  animation: meter-in 1.1s var(--ease-out-soft) both;
+}
+@keyframes meter-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------------- Dark glass ---------------- */
+/* Cards: slightly translucent surface + light rim on the top edge. No blur → cheap. */
+.glass-card {
+  background-color: rgb(19 20 23 / 0.78);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.09),
+    0 1px 2px 0 rgb(0 0 0 / 0.35);
+}
+/* Floating chrome (navbars, sidebar, popovers): real frosted glass. Used sparingly. */
+.glass-bar {
+  background-color: rgb(14 15 17 / 0.62);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  border-color: rgb(255 255 255 / 0.1);
+}
+.glass-rim {
+  box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.07);
+}
+/* Dashboard canvas: faint dot grid so translucency has something to show */
+.dash-canvas {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(rgb(255 255 255 / 0.045) 1px, transparent 1.2px);
+  background-size: 22px 22px;
+}
+
+/* ---------------- Mobile readability ---------------- */
+@media (max-width: 639px) {
+  /* monospace details (ids, times, sources, numbers) read small on phones */
+  .font-mono.text-xs {
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+  }
+  /* table rows get a little more breathing room */
+  td {
+    padding-top: 0.875rem;
+    padding-bottom: 0.875rem;
+  }
+}
+
+/* ---------------- Soft clay (dashboard) ----------------
+   Dark claymorphism: solid fills, no borders, no gradients.
+   Depth comes only from a light top rim, a soft dark underside and a lift shadow. */
+.clay-canvas {
+  background-color: #111215;
+}
+.clay {
+  background-color: #18191d;
+  border-radius: 1.5rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.06),
+    inset 0 -3px 8px rgb(0 0 0 / 0.32),
+    0 1px 2px rgb(0 0 0 / 0.45),
+    0 18px 36px -20px rgb(0 0 0 / 0.8);
+}
+.clay-raised {
+  background-color: #202126;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 -2px 5px rgb(0 0 0 / 0.35),
+    0 6px 14px -8px rgb(0 0 0 / 0.7);
+  transition:
+    background-color 0.2s,
+    box-shadow 0.2s,
+    transform 0.2s var(--ease-out-soft);
+}
+button.clay-raised:hover,
+a.clay-raised:hover {
+  background-color: #25272c;
+}
+button.clay-raised:active,
+a.clay-raised:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 5px rgb(0 0 0 / 0.5),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+.clay-well {
+  background-color: #121316;
+  box-shadow:
+    inset 0 2px 6px rgb(0 0 0 / 0.55),
+    inset 0 -1px 0 rgb(255 255 255 / 0.04);
+}
+.clay-accent {
+  background-color: var(--color-brand);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.28),
+    inset 0 -3px 6px rgb(0 0 0 / 0.22),
+    0 8px 18px -8px rgb(91 124 250 / 0.65);
+  transition:
+    background-color 0.2s,
+    transform 0.2s var(--ease-out-soft);
+}
+.clay-accent:hover {
+  background-color: var(--color-brand-strong);
+}
+.clay-accent:active {
+  transform: translateY(1px);
+}
+/* Tinted pebble: set --tone on the element */
+.clay-pebble {
+  background-color: color-mix(in srgb, var(--tone, #5b7cfa) 18%, #1f2025);
+  color: var(--tone, #5b7cfa);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.08),
+    inset 0 -2px 4px rgb(0 0 0 / 0.25);
+}
+.clay-lift {
+  transition:
+    transform 0.25s var(--ease-out-soft),
+    box-shadow 0.25s;
+}
+.clay-lift:hover {
+  transform: translateY(-2px);
+}
+
+/* ---------------- Keyboard focus ----------------
+   Clay surfaces have no borders, so focus needs its own clear ring. */
+@layer base {
+  /* in a layer so utilities such as outline-none still win */
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+}
+g[role="button"]:focus-visible {
+  outline: none;
+}
+g[role="button"]:focus-visible .node-box {
+  stroke: #5b7cfa;
+  stroke-width: 2.5;
+}
+
+/* ---------------- Landing: the incident page ----------------
+   One attack told in time. Hairlines instead of cards, colour only for meaning:
+   red = attacker, cobalt = Aegis acting, green = resolved. */
+
+/* faint 12-column rules behind the hero */
+.col-rules {
+  background-image: linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px);
+  background-size: calc((min(100vw, 1320px) - 3rem) / 12) 100%;
+  background-position: center top;
+  mask-image: linear-gradient(to bottom, black 40%, transparent);
+}
+
+.rise {
+  animation: rise 0.9s var(--ease-out-soft) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.stage-in {
+  animation: stage-in 0.5s var(--ease-out-soft) both;
+}
+@keyframes stage-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(2px);
+  }
+}
+.fade-swap {
+  animation: fade-swap 0.35s var(--ease-out-soft) both;
+}
+@keyframes fade-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* proof board: each cell turns over when its outcome changes */
+.flip-in {
+  transform-origin: top;
+  animation: flip-in 0.55s var(--ease-out-soft) both;
+}
+@keyframes flip-in {
+  from {
+    opacity: 0;
+    transform: perspective(600px) rotateX(-80deg);
+  }
+}
+
+.caret {
+  animation: caret 1s steps(1) infinite;
+}
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+.pulse-dot {
+  animation: pulse-dot 1.2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* hero: "before it blocks." gets a cobalt underline drawn under it */
+.mark-in {
+  background-image: linear-gradient(var(--color-brand), var(--color-brand));
+  background-repeat: no-repeat;
+  background-position: 0 92%;
+  background-size: 100% 0.06em;
+  animation: mark-in 1s var(--ease-out-soft) 0.9s both;
+}
+@keyframes mark-in {
+  from {
+    background-size: 0% 0.06em;
+  }
+}
+
+/* threat map: dashed paths flow toward the network */
+.flow-in {
+  animation: flow-in 1.2s linear infinite;
+}
+@keyframes flow-in {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+.draw-arc {
+  stroke-dasharray: 1;
+  animation: draw-arc 0.7s var(--ease-out-soft) 0.35s both;
+}
+@keyframes draw-arc {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.tab-progress {
+  transform-origin: left;
+  animation: tab-progress linear both;
+}
+@keyframes tab-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+.ripple {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ripple 1.8s var(--ease-out-soft) infinite;
+}
+@keyframes ripple {
+  from {
+    transform: scale(0.4);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark-in {
+    animation: none;
+  }
+}
