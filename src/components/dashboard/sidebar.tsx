@@ -3,13 +3,13 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Settings as SettingsIcon, X } from "lucide-react";
 import { useHeartbeat } from "@/components/alpha/live";
 import { Logo, LogoMark } from "@/components/logo";
 import { modeInfo } from "@/data/alpha";
 import { useAlpha } from "@/hooks/use-alpha";
 import { useSidebar } from "@/hooks/use-sidebar";
-import { dashboardNav } from "@/lib/dashboard-nav";
+import { dashboardNav, settingsNav } from "@/lib/dashboard-nav";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
@@ -99,6 +99,24 @@ export function Sidebar() {
           </ul>
         </nav>
 
+        <div className={cn("px-3 pb-1", collapsed && "lg:px-2.5")}>
+          <Link
+            href={settingsNav.href}
+            onClick={closeMobile}
+            aria-current={pathname === settingsNav.href ? "page" : undefined}
+            title={collapsed ? settingsNav.label : undefined}
+            className={cn(
+              "group relative flex h-10 items-center gap-3 rounded-[8px] px-2.5 text-[14px] transition-colors",
+              collapsed && "lg:justify-center lg:px-0",
+              pathname === settingsNav.href ? "bg-surface-2 text-fg" : "text-muted hover:bg-surface hover:text-fg",
+            )}
+          >
+            {pathname === settingsNav.href && <span className="absolute top-2.5 bottom-2.5 -left-3 w-[2px] rounded-r bg-fg" />}
+            <SettingsIcon className={cn("size-[17px] shrink-0 transition-transform duration-500 group-hover:rotate-90", pathname === settingsNav.href ? "text-fg" : "text-faint group-hover:text-muted")} strokeWidth={1.7} />
+            <span className={cn("truncate", collapsed && "lg:sr-only")}>{settingsNav.label}</span>
+          </Link>
+        </div>
+
         <div className={cn("m-3 rounded-[10px] border border-line p-4", collapsed && "lg:hidden")}>
           <p className={cn("flex items-center gap-2 text-[13px] font-semibold", hb.stalled ? "text-threat" : "text-fg")}>
             <span className={cn("size-1.5 rounded-full", hb.stalled ? "bg-threat" : "beat bg-ok")} />
@@ -121,7 +139,7 @@ export function Sidebar() {
         </div>
 
         {collapsed && (
-          <div className="hidden p-2.5 lg:block">
+          <div className="hidden px-2.5 pb-2.5 lg:block">
             <button onClick={toggleCollapsed} className="grid h-10 w-full place-items-center rounded-[8px] border border-line text-faint hover:text-fg" aria-label="Expand sidebar" title="Expand (Ctrl+B)">
               <PanelLeftOpen className="size-[17px]" strokeWidth={1.6} />
             </button>

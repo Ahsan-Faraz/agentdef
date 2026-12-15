@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ArrowUpRight, Bell, Menu, Search, X } from "lucide-react";
 import { SeverityTag } from "@/components/alpha/ui";
 import { ruleInfo } from "@/data/alpha";
-import { dashboardNav } from "@/lib/dashboard-nav";
+import { dashboardNav, settingsNav } from "@/lib/dashboard-nav";
 import { ago, useAlpha } from "@/hooks/use-alpha";
 import { useSidebar } from "@/hooks/use-sidebar";
 import { setSearch, useSearch } from "@/hooks/use-ui";
@@ -18,7 +18,7 @@ export function Topbar() {
   const router = useRouter();
   const pathname = usePathname();
   const inputRef = useRef<HTMLInputElement>(null);
-  const page = dashboardNav.find((n) => n.href === pathname)?.label ?? "Console";
+  const page = [...dashboardNav, settingsNav].find((n) => n.href === pathname)?.label ?? "Console";
 
   // "/" focuses search, like most security consoles
   useEffect(() => {

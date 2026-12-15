@@ -49,13 +49,13 @@ export function NetworkView() {
       <PageTitle title="Network" description="The lab topology, what is allowed to talk, what actually talked, and who is attacking." />
 
       <KpiStrip>
-        <Kpi label="Machines" value={assets.length} hint={`in ${zones.length} zones`} figure={<Dots items={assets.map((a) => critColor[a.criticality])} size={12} />} />
+        <Kpi label="Devices" value={assets.length} hint={`in ${zones.length} zones`} figure={<Dots items={assets.map((a) => critColor[a.criticality])} size={12} />} />
         <Kpi label="Declared links" value={declaredLinks.length} hint="paths you said should exist" figure={<Dots items={declaredLinks.map(() => palette.muted)} size={12} />} />
         <Kpi label="Undeclared links" value={undeclaredLinks.length} tone={undeclaredLinks.length ? "bad" : "ok"} hint="seen on the wire, never declared" figure={<Dots items={undeclaredLinks.map(() => palette.threat)} size={12} />} />
         <Kpi label="Attackers blocked" value={s.attackers.filter((a) => a.status === "blocked").length} hint={`of ${s.attackers.length} known sources`} figure={<Dots items={s.attackers.map((a) => (a.status === "blocked" ? palette.threat : a.status === "pending" ? palette.wait : palette.raise))} size={12} />} />
       </KpiStrip>
 
-      <Widget title="Network map" hint="Four zones joined by one router. Moving dots are traffic. Select a machine to trace its connections." bodyClassName="pt-4">
+      <Widget title="Network map" hint="Four zones joined by one router. Moving dots are traffic. Select a device to trace its connections." bodyClassName="pt-4">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_290px]">
           <div className="rounded-[10px] border border-line bg-bg p-2 sm:p-3">
             <div className="hidden md:block">
@@ -170,7 +170,7 @@ function ConnectionMatrix({ selected, onSelect }: { selected: string | null; onS
 function ZoneCoverage() {
   const s = useAlpha();
   return (
-    <Widget title="Zones" hint="Machines, alerts and sensor coverage per zone" className="xl:col-span-4">
+    <Widget title="Zones" hint="Devices, alerts and sensor coverage per zone" className="xl:col-span-4">
       <ul className="divide-y divide-line">
         {zones.map((z) => {
           const members = assets.filter((a) => a.zone === z.id);
@@ -186,7 +186,7 @@ function ZoneCoverage() {
                 <p className="mt-0.5 truncate font-mono text-[11.5px] text-faint">{members.map((m) => m.id).join(" · ") || "outsiders"}</p>
               </div>
               <dl className="flex gap-5 text-right">
-                <Stat label="machines" value={members.length} />
+                <Stat label="devices" value={members.length} />
                 <Stat label="alerts" value={alerts} />
               </dl>
             </li>
@@ -207,7 +207,7 @@ function NodeInfo({ id, onClear }: { id: string | null; onClear: () => void }) {
   if (!id || (!asset && !attacker)) {
     return (
       <div className="flex flex-col justify-center rounded-[10px] border border-line p-5 text-[14px] text-muted">
-        <p className="font-semibold text-fg">Select a machine</p>
+        <p className="font-semibold text-fg">Select a device</p>
         <p className="mt-1 leading-relaxed">Click any node on the map to see its owner, its allowed connections, and any connection it made that nobody declared.</p>
       </div>
     );

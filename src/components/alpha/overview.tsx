@@ -68,7 +68,7 @@ export function OverviewView() {
 
   return (
     <div className="mx-auto max-w-[1600px] space-y-5">
-      <PageTitle title="Overview" description="What was detected, what was done about it, and what the AI concluded.">
+      <PageTitle title="Dashboard" description="What was detected, what was done about it, and what the AI concluded.">
         <AgentStatus />
       </PageTitle>
 
