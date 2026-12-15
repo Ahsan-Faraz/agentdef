@@ -71,16 +71,13 @@ export function Hero() {
           </h2>
           <ul className="mt-6 hidden space-y-2.5 text-[14px] text-muted sm:block">
             <li className="flex items-center gap-3">
-              <span className="size-2 rounded-full bg-threat" /> Alert caught
+              <span className="size-2 rounded-full bg-threat" /> Red ripple: investigating
             </li>
             <li className="flex items-center gap-3">
-              <span className="size-2.5 rounded-full border border-dashed border-fg" /> Agent investigating
+              <span className="size-2 rounded-full bg-ok" /> Green ripple: contained
             </li>
             <li className="flex items-center gap-3">
-              <span className="size-2 rounded-full bg-ok" /> Contained
-            </li>
-            <li className="flex items-center gap-3">
-              <span className="size-2 rounded-full bg-wait" /> Held for you
+              <span className="size-2 rounded-full bg-wait" /> Amber ripple: held for you
             </li>
           </ul>
         </div>
