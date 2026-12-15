@@ -28,7 +28,7 @@ type Phase = "flare" | "investigate" | "verdict" | "fade";
 const DUR: Record<Phase, number> = { flare: 0.9, investigate: 1.9, verdict: 2.3, fade: 0.9 };
 const NEXT: Record<Phase, Phase> = { flare: "investigate", investigate: "verdict", verdict: "fade", fade: "flare" };
 
-const N = 7000; // dots on the sphere
+const N = 14000; // dots on the sphere
 const TILT = 0.42; // north leans toward the viewer
 const SPIN = 0.07; // rad / s
 
@@ -117,7 +117,9 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
     // where the sphere sits for a given scroll progress
     const frame = (p: number) => {
       const t = smooth(0.04, 0.62, p);
-      const R0 = Math.max(w * 0.8, h * 1.15);
+      const depth = Math.max(80, h - apex); // how much of the cap shows at rest
+      const half = w / 2 + w * 0.06; // arc must leave the screen past both edges
+      const R0 = Math.max(w * 0.8, h * 1.15, (half * half) / (2 * depth));
       const R1 = mobile ? Math.min(w * 0.44, h * 0.3) : Math.min(w * 0.27, h * 0.38);
       const R = lerp(R0, R1, t);
       const cx = lerp(w / 2, mobile ? w / 2 : w * 0.66, t);
@@ -135,15 +137,18 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
     // put the next alert somewhere on the visible part of the sphere
     const place = () => {
       const { R, cy } = frame(progress.current ?? 0);
-      const vMax = Math.min(0.45, (h - cy) / R - 0.06);
-      const v = lerp(-0.86, Math.max(-0.7, vMax), rnd());
-      const uSpan = Math.sqrt(Math.max(0, 0.82 - v * v));
-      const u = (rnd() * 2 - 1) * Math.min(uSpan, 0.55);
+      // v is height on the disc (-1 top, 1 bottom); keep it on the part that is on screen
+      const vMax = Math.max(-0.96, Math.min(0.45, (h - 70 - cy) / R));
+      const vMin = vMax > -0.5 ? -0.6 : Math.max(-0.97, vMax - 0.04);
+      const v = lerp(vMin, vMax, rnd());
+      const uSpan = Math.sqrt(Math.max(0, 0.9 - v * v));
+      const u = (rnd() * 2 - 1) * Math.min(uSpan, 0.55, (w * 0.32) / R);
       const z = Math.sqrt(Math.max(0.05, 1 - u * u - v * v));
       alert = toWorld([u, v, z], yaw);
       threads = [0, 1, 2].map(() => {
-        const du = (rnd() * 2 - 1) * 0.22;
-        const dv = (rnd() * 2 - 1) * 0.16;
+        // short threads, at most ~70 px, below the point so they never cross the label
+        const du = (rnd() * 2 - 1) * Math.min(0.22, 70 / R);
+        const dv = (0.3 + rnd() * 0.7) * Math.min(0.12, 45 / R);
         const uu = clamp(u + du, -0.95, 0.95);
         const vv = clamp(v + dv, -0.95, 0.95);
         return toWorld([uu, vv, Math.sqrt(Math.max(0.05, 1 - uu * uu - vv * vv))], yaw);
@@ -239,6 +244,36 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
       const tone = EVENTS[ev].tone === "ok" ? palette.ok : palette.wait;
       const fadeOut = phase === "fade" ? 1 - pt / DUR.fade : 1;
 
+      // label: placed first, so the dots behind it can be cleared and the type stays crisp
+      let note: { dir: number; below: boolean; ex: number; ey: number; end: number } | null = null;
+      const el = tag.current;
+      if (el) {
+        const tw = el.offsetWidth;
+        const th = el.offsetHeight;
+        const show = seen && phase !== "flare";
+        const dir = px + 48 + tw < w - 16 ? 1 : -1;
+        const below = py - th - 40 < Math.max(cy - R, 0) + 8;
+        const ex = px + dir * 28;
+        const ey = below ? py + 28 : py - 28;
+        const x = clamp(dir === 1 ? ex + 6 : ex - 6 - tw, 12, w - tw - 12);
+        const y = clamp(below ? ey + 7 : ey - th - 7, 12, h - th - 12);
+        el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+        el.style.opacity = show ? String(fadeOut) : "0";
+        if (show) {
+          note = { dir, below, ex, ey, end: dir === 1 ? x + tw : x };
+          // soft knock-out: the sphere's own dark, feathered, under the text
+          ctx.save();
+          ctx.globalAlpha = 0.92 * fadeOut;
+          ctx.fillStyle = "#0c0c0e";
+          ctx.shadowColor = "#0c0c0e";
+          ctx.shadowBlur = 18;
+          ctx.beginPath();
+          ctx.roundRect(x - 10, y - 6, tw + 20, th + 12, 10);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
       if (seen) {
         ctx.save();
         ctx.globalAlpha = fadeOut;
@@ -294,11 +329,11 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
           ctx.beginPath();
           ctx.arc(px, py, lerp(15, 11, q) * k, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.globalAlpha = 0.16 * fadeOut;
-          ctx.fillStyle = tone;
+          ctx.globalAlpha = 0.3 * fadeOut;
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          ctx.arc(px, py, 22 * k, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.arc(px, py, lerp(15, 22, q) * k, 0, Math.PI * 2);
+          ctx.stroke();
           ctx.globalAlpha = fadeOut;
         }
         ctx.fillStyle = phase === "verdict" || phase === "fade" ? tone : palette.threat;
@@ -308,16 +343,18 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
         ctx.restore();
       }
 
-      // caption follows the alert, kept on screen
-      const el = tag.current;
-      if (el) {
-        const tw = el.offsetWidth;
-        const th = el.offsetHeight;
-        const right = px + 26 + tw < w - 12;
-        const x = clamp(right ? px + 26 : px - 26 - tw, 12, w - tw - 12);
-        const y = clamp(py + 14, 12, h - th - 12);
-        el.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-        el.style.opacity = seen && phase !== "flare" ? String(fadeOut) : "0";
+      // the hairline leader, drawn over the point's rings
+      if (note) {
+        ctx.save();
+        ctx.globalAlpha = 0.6 * fadeOut;
+        ctx.strokeStyle = palette.fg;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(px + note.dir * 9 * k, py + (note.below ? 9 : -9) * k);
+        ctx.lineTo(note.ex, note.ey);
+        ctx.lineTo(note.end, note.ey);
+        ctx.stroke();
+        ctx.restore();
       }
     };
 
@@ -403,16 +440,14 @@ export function Globe({ progress, anchor, className }: { progress: RefObject<num
   return (
     <div ref={wrap} className={cn("pointer-events-none", className)} aria-hidden>
       <canvas ref={canvas} className="absolute inset-0" />
-      <div ref={tag} className="absolute top-0 left-0 w-[min(300px,70vw)] rounded-[12px] border border-line-strong bg-bg/85 p-3.5 opacity-0 backdrop-blur-md transition-opacity duration-300 will-change-transform">
-        <p className="flex items-center justify-between gap-3 font-mono text-[11.5px] text-subtle">
-          <span>{e.surface}</span>
-          <span className={cn("flex items-center gap-1.5", resolved ? (e.tone === "ok" ? "text-ok" : "text-wait") : "text-fg")}>
-            <span className={cn("size-1.5 rounded-full", resolved ? (e.tone === "ok" ? "bg-ok" : "bg-wait") : "beat bg-threat")} />
-            {resolved ? e.t : <span className="dots">Investigating</span>}
-          </span>
+      <div ref={tag} className="absolute top-0 left-0 w-max opacity-0 transition-opacity duration-300 will-change-transform">
+        <p className="font-mono text-[11px] tracking-[0.08em] text-subtle uppercase">
+          {e.surface}
+          {resolved && <span className="text-faint"> · {e.t}</span>}
         </p>
-        <p className="mt-1.5 text-[14px] leading-snug text-fg">{e.what}</p>
-        <p className={cn("mt-2 text-[13px] font-semibold transition-colors", resolved ? (e.tone === "ok" ? "text-ok" : "text-wait") : "text-faint")}>{resolved ? e.verdict : "Gathering evidence"}</p>
+        <p className={cn("mt-0.5 text-[15px] font-semibold tracking-[-0.01em]", resolved ? (e.tone === "ok" ? "text-ok" : "text-wait") : "text-fg")}>
+          {resolved ? e.verdict : <span className="dots">Investigating</span>}
+        </p>
       </div>
     </div>
   );
